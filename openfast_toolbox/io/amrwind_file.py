@@ -1,6 +1,7 @@
 """Read AMR-Wind NETCDF file
 
 """
+import os
 import xarray as xr
 import numpy as np
 
@@ -30,7 +31,7 @@ class AMRWindFile(dict):
         if filename:
             self.read(**kwargs)
 
-    def read(self, group_name):        
+    def read(self, filename=None, group_name=None):
         """
         Parameters
         ----------

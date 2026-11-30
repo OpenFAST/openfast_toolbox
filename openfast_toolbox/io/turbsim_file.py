@@ -877,8 +877,6 @@ class TurbSimFile(File):
         self['zRef'], self['uRef'], bHub = self.hubValues()
         
         if fileout is not None:
-            filebase = os.path.splitext(filename)[1]
-            fileout = filebase+".bts"
             if verbose:
                 print("===> {0}".format(fileout))
             self.write(fileout) 
