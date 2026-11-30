@@ -83,7 +83,7 @@ def equivalent_load(time, signal, m=3, Teq=1, bins=100, method='rainflow_windap'
         if len(time)<=1:
             raise Exception()
         if type(time[0]) is np.datetime64:
-            T = T/np.timedelta64(1,'s') # or T.item().total_seconds()
+            T = (time[-1]-time[0])/np.timedelta64(1,'s')
         else:
             T = time[-1]-time[0] # time length of signal (s). Will fail for signal of length 1
         if T==0:
@@ -1205,7 +1205,8 @@ class TestFatigue(unittest.TestCase):
         time= [np.datetime64('2023-10-01'), np.datetime64('2023-10-02')]
         signal= [0,1]
         Leq= equivalent_load(time, signal, m=3, Teq=1, bins=100, method='rainflow_windap')
-        np.testing.assert_equal(Leq, np.nan)
+        Leq_s= equivalent_load([0, 86400], signal, m=3, Teq=1, bins=100, method='rainflow_windap')
+        np.testing.assert_almost_equal(Leq, Leq_s)
 
         # Constant signal
         time =[0,1]
