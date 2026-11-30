@@ -3,11 +3,12 @@ import os
 import pandas as pd
 import re
 try:
-    from .file import File, WrongFormatError, BrokenFormatError
+    from .file import File, WrongFormatError, BrokenFormatError, EmptyFileError
 except:
     File = dict
     class WrongFormatError(Exception): pass
     class BrokenFormatError(Exception): pass
+    class EmptyFileError(Exception): pass
 
 __all__  = ['FASTInputFile']
 
