@@ -349,7 +349,7 @@ class TurbSimFile(File):
         if t is None and it0 is None:
             it0 = 0
         elif t is not None:
-            it0 = np.argmin(np.abs(self['t']-t))
+            it0 = np.argmin(np.abs(ts['t']-t))
 
         u = ts['u'][0,it0,:,:].copy()
         v = ts['u'][1,it0,:,:].copy()
