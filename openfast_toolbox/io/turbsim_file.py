@@ -349,7 +349,7 @@ class TurbSimFile(File):
         if t is None and it0 is None:
             it0 = 0
         elif t is not None:
-            it0 = np.argmin(np.abs(self['t']-t))
+            it0 = np.argmin(np.abs(ts['t']-t))
 
         u = ts['u'][0,it0,:,:].copy()
         v = ts['u'][1,it0,:,:].copy()
@@ -850,14 +850,11 @@ class TurbSimFile(File):
                 
         obj = AMRWindFile(filename,timestep,output_frequency, group_name=sampling_identifier)
 
-        self["u"]          = np.ndarray((3,obj.nt,obj.ny,obj.nz)) 
-        
         xloc = float(obj.data.x[0]) if xloc is None else xloc
         if verbose:
             print("Grabbing the slice at x={0} m".format(xloc))
-        self['u'][0,:,:,:] = np.swapaxes(obj.data.u.sel(x=xloc).values,1,2)
-        self['u'][1,:,:,:] = np.swapaxes(obj.data.v.sel(x=xloc).values,1,2)
-        self['u'][2,:,:,:] = np.swapaxes(obj.data.w.sel(x=xloc).values,1,2)        
+        plane = obj.data.sel(x=xloc)
+        self['u'] = np.stack([plane.u.values, plane.v.values, plane.w.values])
         self['t']          = obj.data.t.values
 
         self['y']  = obj.data.y.values
@@ -873,12 +870,10 @@ class TurbSimFile(File):
         if verbose:
             print("Setting the TurbSim file reference height to z={0} m".format(self["zRef"]))                
 
-        self['uRef'] = float(obj.data.u.sel(x=xloc).sel(y=0).sel(z=self["zRef"]).mean().values)
+        self['uRef'] = None
         self['zRef'], self['uRef'], bHub = self.hubValues()
         
         if fileout is not None:
-            filebase = os.path.splitext(filename)[1]
-            fileout = filebase+".bts"
             if verbose:
                 print("===> {0}".format(fileout))
             self.write(fileout) 

@@ -1,6 +1,7 @@
 """Read AMR-Wind NETCDF file
 
 """
+import os
 import xarray as xr
 import numpy as np
 
@@ -25,12 +26,12 @@ class AMRWindFile(dict):
     def __init__(self, filename=None, timestep=None, output_frequency=None, **kwargs):
         self.filename   = filename
         self.amrwind_dt = timestep
-        self.output_dt  = timestep * output_frequency 
+        self.output_dt  = timestep * output_frequency if timestep else None
             
         if filename:
             self.read(**kwargs)
 
-    def read(self, group_name):        
+    def read(self, filename=None, group_name=None):
         """
         Parameters
         ----------
@@ -51,40 +52,28 @@ class AMRWindFile(dict):
             raise Exception('File is empty:',self.filename)
         
         
-        ds = xr.open_dataset(self.filename,group=group_name)    
-    
-        coordinates = {"x":(0,"axial"), "y":(1,"lateral"),"z":(2,"vertical")}
-        c           = {}
-        for coordinate,(i,desc) in coordinates.items():
-            c[coordinate] = xr.IndexVariable( 
-                                             dims=[coordinate],
-                                             data=np.sort(np.unique(ds['coordinates'].isel(ndim=i))), 
-                                             attrs={"description":"{0} coordinate".format(desc),"units":"m"}
-                                            )
-        c["t"]                    = xr.IndexVariable( 
-                                                     dims=["t"],
-                                                     data=ds.num_time_steps*self.output_dt,
-                                                     attrs={"description":"time from start of simulation","units":"s"}
-                                                    )    
+        ds = xr.open_dataset(self.filename,group=group_name)
+        if self.output_dt is None:
+            time = xr.open_dataset(self.filename)['time'].values
+            self.output_dt = float(time[1] - time[0])
 
-        self.nt = len(c["t"])
-        self.nx = len(c["x"])
-        self.ny = len(c["y"])
-        self.nz = len(c["z"])
+        xyz = ds['coordinates'].values
+        axes, idx = zip(*(np.unique(xyz[:, i], return_inverse=True) for i in range(3)))
+        self.nt = ds.sizes['num_time_steps']
+        self.nx, self.ny, self.nz = map(len, axes)
+        if self.nx * self.ny * self.nz != len(xyz):
+            raise ValueError('Sampling points are not on an axis-aligned grid')
 
-        coordinates = {"x":(0,"axial","u"), "y":(1,"lateral","v"),"z":(2,"vertical","w")}    
-        v           = {}    
-        for coordinate,(i,desc,u) in coordinates.items():        
-            v[u] = xr.DataArray(np.reshape(getattr(ds,"velocity{0}".format(coordinate)).values,(self.nt,self.nx,self.ny,self.nz)), 
-                                 coords=c, 
-                                 dims=["t","x","y","z"],
-                                 name="{0} velocity".format(desc), 
-                                 attrs={"description":"velocity along {0}".format(coordinate),"units":"m/s"})
+        c = {"t": ("t", np.arange(self.nt) * self.output_dt,
+                   {"description": "time from start of simulation", "units": "s"})}
+        v = {}
+        for k, u, desc, a in zip("xyz", "uvw", ("axial", "lateral", "vertical"), axes):
+            c[k] = (k, a, {"description": "{0} coordinate".format(desc), "units": "m"})
+            vel = np.full((self.nt, self.nx, self.ny, self.nz), np.nan)
+            vel[:, idx[0], idx[1], idx[2]] = ds["velocity" + k].values
+            v[u] = (("t", "x", "y", "z"), vel, {"description": "velocity along {0}".format(k), "units": "m/s"})
 
-        ds = xr.Dataset(data_vars=v, coords=v[u].coords)           
-        ds.attrs = {"original file":self.filename}
-        
-        self.data = ds
+        self.data = xr.Dataset(v, coords=c, attrs={"original file": self.filename})
 
 
     def write(self, filename=None):

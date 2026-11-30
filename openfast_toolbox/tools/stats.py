@@ -211,7 +211,7 @@ def pdf_histogram(y,nBins=50, norm=True, count=False):
     dx   = xh[1] - xh[0]
     xh  = xh[:-1] + dx/2
     if count:
-        yh  = yh / (len(n)*dx) # TODO DEBUG /VERIFY THIS
+        yh  = yh / (yh.sum()*dx)
     else:
         yh  = yh / (nBins*dx) 
     if norm:
